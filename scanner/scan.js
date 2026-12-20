@@ -63,7 +63,23 @@ async function sendTelegram(text) {
   return true;
 }
 
+// Cetak chat id dari pesan yang masuk ke bot (buat isi TELEGRAM_CHAT_ID).
+async function findChat() {
+  const r = await fetch(`https://api.telegram.org/bot${TOKEN}/getUpdates`);
+  const j = await r.json();
+  if (!j.ok) throw new Error('Telegram: ' + JSON.stringify(j));
+  const chats = {};
+  for (const u of j.result) {
+    const c = (u.message || u.channel_post || u.my_chat_member || {}).chat;
+    if (c) chats[c.id] = c.type;
+  }
+  const ids = Object.keys(chats);
+  console.log(ids.length ? ids.map(id => `CHAT_ID ${id} (${chats[id]})`).join('\n')
+    : 'Belum ada pesan ke bot. Kirim pesan apa saja ke bot kamu di Telegram, lalu jalankan lagi.');
+}
+
 async function main() {
+  if (process.argv.includes('--find-chat')) return findChat();
   if (process.argv.includes('--test')) { await sendTelegram('✅ Bot screener saham aktif. Syarat: ' + KEYS.join(', ')); return; }
   const today = todayWIB();
   let state = { date: today, sent: {} };
