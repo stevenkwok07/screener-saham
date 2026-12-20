@@ -38,5 +38,6 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          [ -f scanner/state.json ] || exit 0
           git add scanner/state.json
           git diff --cached --quiet || (git commit -m "Update state sinyal" && git push)
