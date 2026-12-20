@@ -1,0 +1,42 @@
+name: Scan saham -> Telegram
+
+on:
+  schedule:
+    # Tiap 15 menit, Senin-Jumat, 09:00-16:45 WIB (02:00-09:45 UTC)
+    - cron: '*/15 2-9 * * 1-5'
+  workflow_dispatch:
+    inputs:
+      test:
+        description: 'Kirim pesan tes saja'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: telegram-scan
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Scan
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          TIMEFRAME: ${{ vars.TIMEFRAME }}
+          CONDITIONS: ${{ vars.CONDITIONS }}
+        run: node scanner/scan.js ${{ inputs.test && '--test' || '' }}
+      - name: Simpan daftar saham yang sudah dikirim
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add scanner/state.json
+          git diff --cached --quiet || (git commit -m "Update state sinyal" && git push)

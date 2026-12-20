@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Screener Saham</title>
+<style>
+  :root { --bg:#0f1420; --card:#182030; --line:#26304a; --tx:#e6ebf5; --mut:#8a96b0; --up:#22c55e; --dn:#ef4444; --acc:#3b82f6; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { margin:0; background:var(--bg); color:var(--tx); font:15px/1.4 system-ui,-apple-system,Roboto,sans-serif; }
+  header { position:sticky; top:0; background:var(--bg); padding:14px 16px 8px; z-index:5; border-bottom:1px solid var(--line); }
+  h1 { font-size:19px; margin:0 0 10px; }
+  .tabs { display:flex; gap:8px; }
+  .tab { flex:1; padding:9px; border-radius:10px; border:1px solid var(--line); background:none; color:var(--mut); font-weight:600; font-size:14px; }
+  .tab.on { background:var(--acc); border-color:var(--acc); color:#fff; }
+  main { padding:12px 16px 90px; }
+  .panel { background:var(--card); border-radius:14px; padding:12px 14px; margin-bottom:12px; }
+  .panel h2 { font-size:13px; text-transform:uppercase; letter-spacing:.05em; color:var(--mut); margin:0 0 8px; }
+  label.row { display:flex; align-items:center; justify-content:space-between; padding:7px 0; gap:10px; }
+  label.row small { display:block; color:var(--mut); font-size:12px; }
+  input[type=checkbox] { width:22px; height:22px; accent-color:var(--acc); flex:none; }
+  select, input[type=number] { background:var(--bg); color:var(--tx); border:1px solid var(--line); border-radius:8px; padding:6px 8px; font-size:14px; }
+  input[type=number] { width:56px; }
+  .scan { position:fixed; left:16px; right:16px; bottom:16px; padding:15px; border:0; border-radius:14px; background:var(--acc); color:#fff; font-size:16px; font-weight:700; z-index:6; }
+  .scan:disabled { opacity:.6; }
+  .bar { height:4px; background:var(--line); border-radius:2px; overflow:hidden; margin:6px 0 12px; }
+  .bar i { display:block; height:100%; width:0; background:var(--acc); transition:width .2s; }
+  .sum { color:var(--mut); font-size:13px; margin:4px 0 10px; }
+  .item { background:var(--card); border-radius:12px; padding:11px 13px; margin-bottom:8px; display:block; width:100%; text-align:left; border:0; color:inherit; font:inherit; }
+  .top { display:flex; justify-content:space-between; align-items:baseline; }
+  .tk { font-weight:700; font-size:16px; }
+  .px { font-variant-numeric:tabular-nums; }
+  .up { color:var(--up); } .dn { color:var(--dn); }
+  .pills { display:flex; flex-wrap:wrap; gap:5px; margin-top:7px; }
+  .pill { font-size:11.5px; padding:2px 7px; border-radius:20px; background:#0b1a12; color:var(--up); }
+  .pill.no { background:#220f12; color:var(--dn); }
+  .pill.age { background:#10213f; color:#93c5fd; }
+  .empty { text-align:center; color:var(--mut); padding:30px 10px; }
+  h3 { font-size:14px; color:var(--mut); margin:16px 0 8px; }
+  #detail { position:fixed; inset:0; background:var(--bg); z-index:10; overflow:auto; display:none; padding:14px 16px 30px; }
+  #detail.show { display:block; }
+  .dhead { display:flex; align-items:center; gap:10px; margin-bottom:10px; }
+  .dhead button { background:var(--card); border:0; color:var(--tx); border-radius:10px; padding:8px 12px; font-size:15px; }
+  .dhead .tk { flex:1; font-size:20px; }
+  canvas { width:100%; display:block; background:var(--card); border-radius:12px; }
+  .legend { display:flex; flex-wrap:wrap; gap:10px; font-size:12px; color:var(--mut); margin:6px 0 12px; }
+  .legend b { display:inline-block; width:10px; height:3px; vertical-align:middle; margin-right:4px; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  td { padding:6px 0; border-bottom:1px solid var(--line); }
+  td:last-child { text-align:right; font-variant-numeric:tabular-nums; }
+  .err { color:var(--dn); font-size:13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Screener Saham IDX</h1>
+  <div class="tabs">
+    <button class="tab on" data-tab="scan">Semua</button>
+    <button class="tab" data-tab="watch">Watchlist</button>
+    <button class="tab" data-tab="set">Syarat</button>
+  </div>
+</header>
+
+<main>
+  <section id="view-set" hidden>
+    <div class="panel">
+      <h2>Syarat (semua yang dicentang harus terpenuhi)</h2>
+      <label class="row"><span>Harga &gt; EMA 20<small>Close di atas EMA</small></span><input type="checkbox" data-cond="priceAboveEma"></label>
+      <label class="row"><span>EMA 20 &gt; Smoothing<small>EMA di atas garis smoothing EMA 9</small></span><input type="checkbox" data-cond="emaAboveSmooth"></label>
+      <label class="row"><span>Supertrend hijau<small>Length 2, factor 1, posisi uptrend</small></span><input type="checkbox" data-cond="stUp"></label>
+      <label class="row"><span>MACD &gt; Signal<small>Fast 10, slow 20, signal 7 (EMA)</small></span><input type="checkbox" data-cond="macdAboveSignal"></label>
+      <label class="row"><span>MACD &gt; 0<small>Garis MACD di atas nol</small></span><input type="checkbox" data-cond="macdAboveZero"></label>
+    </div>
+    <div class="panel">
+      <h2>Lainnya</h2>
+      <label class="row"><span>Timeframe</span>
+        <select id="tf"><option value="1d">Harian (1D)</option><option value="1wk">Mingguan (1W)</option></select></label>
+      <label class="row"><span>Hanya sinyal baru<small>Semua syarat baru terpenuhi dalam N candle terakhir</small></span><input type="checkbox" id="fresh"></label>
+      <label class="row"><span>N candle</span><input type="number" id="freshN" min="1" max="30"></label>
+    </div>
+  </section>
+
+  <section id="view-list">
+    <div class="bar"><i id="prog"></i></div>
+    <div class="sum" id="sum">Tekan <b>Scan</b> buat mulai cari saham.</div>
+    <div id="list"></div>
+  </section>
+</main>
+
+<button class="scan" id="scanBtn">Scan</button>
+
+<div id="detail"></div>
+
+<script src="indicators.js"></script>
+<script src="tickers.js"></script>
+<script>
+const COND_LABEL = { priceAboveEma:'Harga>EMA20', emaAboveSmooth:'EMA>Smooth', stUp:'Supertrend↑', macdAboveSignal:'MACD>Signal', macdAboveZero:'MACD>0' };
+const saved = JSON.parse(localStorage.getItem('settings') || '{}');
+const S = {
+  tab: 'scan',
+  tf: saved.tf || '1d',
+  conds: Object.assign({ priceAboveEma:true, emaAboveSmooth:true, stUp:true, macdAboveSignal:true, macdAboveZero:false }, saved.conds),
+  fresh: !!saved.fresh, freshN: saved.freshN || 3,
+  watch: JSON.parse(localStorage.getItem('watch') || '[]'),
+  data: {},            // ticker -> {bars, ind, at, tf}
+  scanned: { scan: null, watch: null },
+};
+const $ = s => document.querySelector(s);
+const fmt = (v, d = 0) => v == null ? '–' : v.toLocaleString('id-ID', { minimumFractionDigits:d, maximumFractionDigits:d });
+const save = () => localStorage.setItem('settings', JSON.stringify({ tf:S.tf, conds:S.conds, fresh:S.fresh, freshN:S.freshN }));
+
+// ---- network: the Android app passes requests to Java (no CORS); a browser uses fetch.
+const pending = {}; let seq = 0;
+window.__nativeCb = (id, ok, body) => { const p = pending[id]; delete pending[id]; if (p) ok ? p.res(body) : p.rej(new Error(body)); };
+function httpGet(url) {
+  if (window.Native) return new Promise((res, rej) => { const id = 'r' + (++seq); pending[id] = { res, rej }; Native.get(url, id); });
+  return fetch(url).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); });
+}
+
+async function load(t) {
+  const cached = S.data[t];
+  if (cached && cached.tf === S.tf && Date.now() - cached.at < 5 * 60e3) return cached;
+  const range = S.tf === '1wk' ? '5y' : '1y';
+  const url = `https://query1.finance.yahoo.com/v8/finance/chart/${t}.JK?range=${range}&interval=${S.tf}`;
+  const j = JSON.parse(await httpGet(url));
+  const r = j.chart && j.chart.result && j.chart.result[0];
+  if (!r || !r.timestamp) throw new Error('data kosong');
+  const q = r.indicators.quote[0], bars = { t:[], o:[], h:[], l:[], c:[], v:[] };
+  r.timestamp.forEach((ts, i) => {
+    if (q.close[i] == null || q.high[i] == null || q.low[i] == null) return;
+    bars.t.push(ts * 1000); bars.o.push(q.open[i]); bars.h.push(q.high[i]); bars.l.push(q.low[i]); bars.c.push(q.close[i]); bars.v.push(q.volume[i] || 0);
+  });
+  const d = { bars, ind: Ind.compute(bars), at: Date.now(), tf: S.tf };
+  S.data[t] = d; return d;
+}
+
+function evaluate(t) {
+  const d = S.data[t]; if (!d || d.err) return { t, err: d ? d.err : 'belum di-scan' };
+  const i = d.bars.c.length - 1, ck = Ind.checks(d.bars, d.ind, i);
+  if (!ck) return { t, err: 'data belum cukup' };
+  const keys = Object.keys(S.conds).filter(k => S.conds[k]);
+  const miss = keys.filter(k => !ck[k]);
+  const age = Ind.signalAge(d.bars, d.ind, keys);
+  let pass = miss.length === 0;
+  if (pass && S.fresh && age >= S.freshN) pass = false;
+  const c = d.bars.c, chg = i > 0 ? (c[i] / c[i - 1] - 1) * 100 : 0;
+  return { t, ck, keys, miss, age, pass, price: c[i], chg };
+}
+
+function card(r) {
+  const pills = r.keys.map(k => `<span class="pill ${r.ck[k] ? '' : 'no'}">${r.ck[k] ? '✓' : '✗'} ${COND_LABEL[k]}</span>`).join('');
+  const age = r.pass ? `<span class="pill age">${r.age === 0 ? 'Sinyal baru hari ini' : 'Sinyal ' + (r.age + 1) + ' candle'}</span>` : '';
+  return `<button class="item" data-t="${r.t}"><div class="top"><span class="tk">${r.t}${S.watch.includes(r.t) ? ' ★' : ''}</span>
+    <span class="px">${fmt(r.price)} <span class="${r.chg >= 0 ? 'up' : 'dn'}">${r.chg >= 0 ? '+' : ''}${fmt(r.chg, 2)}%</span></span></div>
+    <div class="pills">${age}${pills}</div></button>`;
+}
+
+function render() {
+  ['set', 'list'].forEach(v => $('#view-' + v).hidden = (v === 'set') !== (S.tab === 'set'));
+  $('#scanBtn').hidden = S.tab === 'set';
+  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.tab === S.tab));
+  if (S.tab === 'set') return;
+  const list = S.tab === 'watch' ? S.watch : TICKERS;
+  if (S.tab === 'watch' && !list.length) { $('#sum').textContent = ''; $('#list').innerHTML = '<div class="empty">Watchlist kosong.<br>Buka detail saham lalu tekan ☆ buat nambahin.</div>'; return; }
+  if (!S.scanned[S.tab]) { $('#sum').innerHTML = `Tekan <b>Scan</b> buat cek ${list.length} saham.`; $('#list').innerHTML = ''; return; }
+  const rs = list.map(evaluate), ok = rs.filter(r => r.pass).sort((a, b) => a.age - b.age);
+  const near = rs.filter(r => !r.err && !r.pass && r.miss.length === 1);
+  const errs = rs.filter(r => r.err);
+  $('#sum').innerHTML = `<b>${ok.length}</b> dari ${rs.length} saham lolos semua syarat · ${S.tf === '1wk' ? 'Mingguan' : 'Harian'}`;
+  let html = ok.length ? ok.map(card).join('') : '<div class="empty">Belum ada saham yang lolos semua syarat.</div>';
+  if (near.length) html += '<h3>Hampir lolos (kurang 1 syarat)</h3>' + near.map(card).join('');
+  if (errs.length) html += `<p class="err">Gagal ambil data: ${errs.map(e => e.t).join(', ')}</p>`;
+  $('#list').innerHTML = html;
+}
+
+async function scan() {
+  const list = S.tab === 'watch' ? S.watch : TICKERS;
+  if (!list.length) return;
+  const btn = $('#scanBtn'); btn.disabled = true;
+  let done = 0, idx = 0;
+  const step = () => { $('#prog').style.width = (done / list.length * 100) + '%'; btn.textContent = `Scanning ${done}/${list.length}…`; };
+  step();
+  async function worker() {
+    while (idx < list.length) {
+      const t = list[idx++];
+      try { await load(t); } catch (e) { S.data[t] = { err: e.message }; }
+      done++; step();
+    }
+  }
+  await Promise.all(Array.from({ length: 6 }, worker));
+  S.scanned[S.tab] = Date.now();
+  btn.disabled = false; btn.textContent = 'Scan'; setTimeout(() => $('#prog').style.width = '0', 600);
+  render();
+}
+
+// ---- detail chart
+function openDetail(t) {
+  const d = S.data[t], r = evaluate(t);
+  if (!d || r.err) return;
+  const i = d.bars.c.length - 1, ind = d.ind, star = S.watch.includes(t);
+  $('#detail').innerHTML = `<div class="dhead"><button id="back">←</button><span class="tk">${t}</span><button id="star">${star ? '★ Watchlist' : '☆ Watchlist'}</button></div>
+    <div class="sum">${fmt(r.price)} <span class="${r.chg >= 0 ? 'up' : 'dn'}">${r.chg >= 0 ? '+' : ''}${fmt(r.chg, 2)}%</span></div>
+    <canvas id="cv1" height="230"></canvas>
+    <div class="legend"><span><b style="background:#e6ebf5"></b>Harga</span><span><b style="background:#f59e0b"></b>EMA 20</span><span><b style="background:#a855f7"></b>Smoothing 9</span><span><b style="background:var(--up)"></b><b style="background:var(--dn)"></b>Supertrend</span></div>
+    <canvas id="cv2" height="120"></canvas>
+    <div class="legend"><span><b style="background:#3b82f6"></b>MACD</span><span><b style="background:#f97316"></b>Signal</span><span>Histogram</span></div>
+    <div class="panel"><table>
+      <tr><td>EMA 20</td><td>${fmt(ind.ema[i], 1)}</td></tr>
+      <tr><td>Smoothing (EMA 9)</td><td>${fmt(ind.smooth[i], 1)}</td></tr>
+      <tr><td>Supertrend (2, 1)</td><td class="${ind.stDir[i] === -1 ? 'up' : 'dn'}">${fmt(ind.st[i], 1)} ${ind.stDir[i] === -1 ? '↑ hijau' : '↓ merah'}</td></tr>
+      <tr><td>MACD (10, 20)</td><td>${fmt(ind.macd[i], 2)}</td></tr>
+      <tr><td>Signal (7)</td><td>${fmt(ind.signal[i], 2)}</td></tr>
+      <tr><td>Histogram</td><td class="${ind.hist[i] >= 0 ? 'up' : 'dn'}">${fmt(ind.hist[i], 2)}</td></tr>
+    </table></div>
+    <div class="pills">${r.keys.map(k => `<span class="pill ${r.ck[k] ? '' : 'no'}">${r.ck[k] ? '✓' : '✗'} ${COND_LABEL[k]}</span>`).join('')}</div>`;
+  $('#detail').classList.add('show');
+  $('#back').onclick = closeDetail;
+  $('#star').onclick = () => {
+    S.watch = star ? S.watch.filter(x => x !== t) : [...S.watch, t];
+    localStorage.setItem('watch', JSON.stringify(S.watch)); openDetail(t); render();
+  };
+  requestAnimationFrame(() => drawCharts(d));
+}
+function closeDetail() { $('#detail').classList.remove('show'); }
+window.handleBack = () => { if ($('#detail').classList.contains('show')) { closeDetail(); return true; } return false; };
+
+function prepCanvas(cv) {
+  const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = +cv.getAttribute('height');
+  cv.width = w * dpr; cv.height = h * dpr; cv.style.height = h + 'px';
+  const g = cv.getContext('2d'); g.scale(dpr, dpr); return { g, w, h };
+}
+function drawCharts(d) {
+  const N = Math.min(120, d.bars.c.length), from = d.bars.c.length - N, sl = a => a.slice(from);
+  const c = sl(d.bars.c), e = sl(d.ind.ema), sm = sl(d.ind.smooth), st = sl(d.ind.st), dir = sl(d.ind.stDir);
+  const pad = 8;
+  { const { g, w, h } = prepCanvas($('#cv1'));
+    const all = [...c, ...e, ...sm, ...st].filter(v => v != null), lo = Math.min(...all), hi = Math.max(...all);
+    const X = i => pad + i * (w - 2 * pad) / (N - 1), Y = v => pad + (hi - v) * (h - 2 * pad) / (hi - lo || 1);
+    const line = (arr, col, wd) => { g.strokeStyle = col; g.lineWidth = wd; g.beginPath(); let m = false;
+      arr.forEach((v, i) => { if (v == null) { m = false; return; } m ? g.lineTo(X(i), Y(v)) : g.moveTo(X(i), Y(v)); m = true; }); g.stroke(); };
+    st.forEach((v, i) => { if (v == null) return; g.fillStyle = dir[i] === -1 ? '#22c55e' : '#ef4444'; g.fillRect(X(i) - 1.2, Y(v) - 1.2, 2.4, 2.4); });
+    line(sm, '#a855f7', 1.5); line(e, '#f59e0b', 1.5); line(c, '#e6ebf5', 1.8);
+  }
+  { const { g, w, h } = prepCanvas($('#cv2'));
+    const m = sl(d.ind.macd), s = sl(d.ind.signal), hs = sl(d.ind.hist);
+    const all = [...m, ...s, ...hs, 0].filter(v => v != null), lo = Math.min(...all), hi = Math.max(...all);
+    const X = i => pad + i * (w - 2 * pad) / (N - 1), Y = v => pad + (hi - v) * (h - 2 * pad) / (hi - lo || 1);
+    const bw = Math.max(1, (w - 2 * pad) / N - 1);
+    hs.forEach((v, i) => { if (v == null) return; g.fillStyle = v >= 0 ? 'rgba(34,197,94,.55)' : 'rgba(239,68,68,.55)'; g.fillRect(X(i) - bw / 2, Math.min(Y(0), Y(v)), bw, Math.abs(Y(v) - Y(0))); });
+    const line = (arr, col) => { g.strokeStyle = col; g.lineWidth = 1.5; g.beginPath(); let mv = false;
+      arr.forEach((v, i) => { if (v == null) { mv = false; return; } mv ? g.lineTo(X(i), Y(v)) : g.moveTo(X(i), Y(v)); mv = true; }); g.stroke(); };
+    line(m, '#3b82f6'); line(s, '#f97316');
+  }
+}
+
+// ---- wiring
+document.querySelectorAll('.tab').forEach(b => b.onclick = () => { S.tab = b.dataset.tab; render(); });
+document.querySelectorAll('[data-cond]').forEach(cb => { cb.checked = S.conds[cb.dataset.cond]; cb.onchange = () => { S.conds[cb.dataset.cond] = cb.checked; save(); }; });
+$('#tf').value = S.tf; $('#tf').onchange = e => { S.tf = e.target.value; S.scanned = { scan:null, watch:null }; save(); };
+$('#fresh').checked = S.fresh; $('#fresh').onchange = e => { S.fresh = e.target.checked; save(); };
+$('#freshN').value = S.freshN; $('#freshN').onchange = e => { S.freshN = Math.max(1, +e.target.value || 3); save(); };
+$('#scanBtn').onclick = scan;
+$('#list').onclick = e => { const it = e.target.closest('.item'); if (it) openDetail(it.dataset.t); };
+render();
+</script>
+</body>
+</html>
