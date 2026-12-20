@@ -54,12 +54,13 @@ function message(rows) {
 }
 
 async function sendTelegram(text) {
-  if (DRY || !TOKEN || !CHAT) { console.log('--- pesan Telegram ---\n' + text); return; }
+  if (DRY || !TOKEN || !CHAT) { console.log('--- pesan Telegram (belum dikirim: token/chat id belum diisi) ---\n' + text); return false; }
   const r = await fetch(`https://api.telegram.org/bot${TOKEN}/sendMessage`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ chat_id: CHAT, text, parse_mode: 'HTML', disable_web_page_preview: true }),
   });
   if (!r.ok) throw new Error('Telegram: ' + r.status + ' ' + await r.text());
+  return true;
 }
 
 async function main() {
@@ -86,8 +87,11 @@ async function main() {
 
   if (fresh.length) {
     fresh.sort((a, b) => a.t.localeCompare(b.t));
-    for (let i = 0; i < fresh.length; i += 10) await sendTelegram(message(fresh.slice(i, i + 10)));
-    fresh.forEach(r => state.sent[r.t] = true);
+    for (let i = 0; i < fresh.length; i += 10) {
+      const batch = fresh.slice(i, i + 10);
+      // Tandai "sudah dikirim" hanya kalau pesannya benar-benar terkirim.
+      if (await sendTelegram(message(batch))) batch.forEach(r => state.sent[r.t] = true);
+    }
   }
   if (!DRY) fs.writeFileSync(STATE_FILE, JSON.stringify(state, null, 2) + '\n');
   if (failed.length === TICKERS.length) process.exit(1);
