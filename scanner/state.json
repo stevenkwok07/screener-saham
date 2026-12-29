@@ -1,6 +1,8 @@
 {
   "date": "2026-12-29",
   "sent": {
-    "AMRT": true
+    "AMRT": true,
+    "INCO": true,
+    "SIDO": true
   }
 }
