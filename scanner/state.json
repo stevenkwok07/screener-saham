@@ -1,11 +1,8 @@
 {
-  "date": "2026-12-30",
+  "date": "2026-12-31",
   "sent": {
-    "BBCA": true,
-    "BMRI": true,
     "BBRI": true,
     "BREN": true,
-    "KLBF": true,
     "TPIA": true
   }
 }
